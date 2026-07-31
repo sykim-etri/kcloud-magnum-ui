@@ -216,11 +216,18 @@ def cluster_config(request, id):
         opts["csr"] = tls.pop("csr")
         tls["cert"] = magnumclient(request).certificates.create(**opts).pem
 
+    # kcloud: pass the generated certs so config_cluster embeds
+    # certificate-authority-data / client-certificate-data / client-key-data
+    # into a single, self-contained kubeconfig (same as the `openstack coe
+    # cluster config` CLI). Without certs, modern python-magnumclient returns a
+    # credential-less skeleton (no CA / no client cert-key), which is unusable.
+    # We also drop result.update(tls) so the dashboard downloads only the single
+    # embedded config file, avoiding the unreliable multi-file (key/ca/cert) download.
     config = client_utils.config_cluster(
-        cluster, cluster_template, cfg_dir="", direct_output=True
+        cluster, cluster_template, cfg_dir="", direct_output=True,
+        certs=tls or None
     )
     result = {"cluster_config": config}
-    result.update(tls)
     return result
 
 
